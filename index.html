@@ -1,0 +1,199 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0f766e">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Maria's Libro">
+<link rel="apple-touch-icon" href="icons/icon-192.png">
+<link rel="manifest" href="manifest.json">
+<title>Maria's Libro</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+<header class="topbar">
+  <h1 id="topbarTitle">Items</h1>
+  <button id="searchToggleBtn" class="icon-btn" aria-label="Search">🔍</button>
+</header>
+
+<div id="searchBar" class="search-bar hidden">
+  <input id="searchInput" type="text" placeholder="Search...">
+</div>
+
+<main id="app">
+
+  <!-- DRESSES TAB -->
+  <section id="tab-dresses" class="tab-panel">
+    <div class="filter-row" id="dressFilterRow">
+      <button class="chip active" data-filter="all">All</button>
+      <button class="chip" data-filter="available">Available</button>
+      <button class="chip" data-filter="with_seller">With Seller</button>
+      <button class="chip" data-filter="sold">Sold</button>
+    </div>
+    <div id="dressList" class="card-list"></div>
+    <p id="dressEmpty" class="empty-state hidden">No items yet. Tap + to add your first one.</p>
+  </section>
+
+  <!-- SELLERS TAB -->
+  <section id="tab-sellers" class="tab-panel hidden">
+    <div id="sellerList" class="card-list"></div>
+    <p id="sellerEmpty" class="empty-state hidden">No sellers yet. Tap + to add one.</p>
+  </section>
+
+  <!-- SUMMARY TAB -->
+  <section id="tab-summary" class="tab-panel hidden">
+    <div class="stat-grid">
+      <div class="stat-card">
+        <div class="stat-value" id="statTotalOwed">$0</div>
+        <div class="stat-label">Total Owed to Mom</div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-value" id="statInventoryValue">$0</div>
+        <div class="stat-label">Available Inventory Value</div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-value" id="statSoldCount">0</div>
+        <div class="stat-label">Items Sold</div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-value" id="statAvailableCount">0</div>
+        <div class="stat-label">Items Available</div>
+      </div>
+    </div>
+    <h2 class="section-heading">Owed by Seller</h2>
+    <div id="owedBySeller" class="card-list"></div>
+    <p id="owedEmpty" class="empty-state hidden">Nobody owes anything right now 🎉</p>
+
+    <div class="backup-row">
+      <button id="exportBtn" class="btn secondary">Export Backup</button>
+      <button id="importBtn" class="btn secondary">Import Backup</button>
+      <input type="file" id="importFile" accept="application/json" class="hidden">
+    </div>
+  </section>
+
+</main>
+
+<button id="fab" class="fab" aria-label="Add">+</button>
+
+<nav class="bottom-nav">
+  <button class="nav-btn active" data-tab="dresses">
+    <span class="nav-icon">🏷️</span><span>Items</span>
+  </button>
+  <button class="nav-btn" data-tab="sellers">
+    <span class="nav-icon">👤</span><span>Sellers</span>
+  </button>
+  <button class="nav-btn" data-tab="summary">
+    <span class="nav-icon">📊</span><span>Summary</span>
+  </button>
+</nav>
+
+<!-- ITEM FORM MODAL -->
+<div id="dressModal" class="modal hidden">
+  <div class="modal-sheet">
+    <div class="modal-header">
+      <button class="text-btn" data-close="dressModal">Cancel</button>
+      <h2 id="dressModalTitle">Add Item</h2>
+      <button class="text-btn primary" id="dressSaveBtn">Save</button>
+    </div>
+    <div class="modal-body">
+      <label class="photo-picker" for="dressPhotoInput">
+        <img id="dressPhotoPreview" class="hidden">
+        <span id="dressPhotoPlaceholder">📷 Add Photo</span>
+      </label>
+      <input type="file" id="dressPhotoInput" accept="image/*" capture="environment" class="hidden">
+
+      <label>Name / Description</label>
+      <input type="text" id="dressName" placeholder="e.g. Red floral maxi dress, gold hoop earrings...">
+
+      <label>Category</label>
+      <input type="text" id="dressCategory" list="categoryOptions" placeholder="e.g. Dress, Purse, Jewelry, Shoes...">
+      <datalist id="categoryOptions">
+        <option value="Dress">
+        <option value="Top">
+        <option value="Bottoms">
+        <option value="Shoes">
+        <option value="Bag / Purse">
+        <option value="Jewelry">
+        <option value="Accessory">
+        <option value="Other">
+      </datalist>
+
+      <label>Price ($)</label>
+      <input type="number" id="dressPrice" placeholder="0.00" inputmode="decimal" step="0.01">
+
+      <label>Status</label>
+      <select id="dressStatus">
+        <option value="available">Available</option>
+        <option value="with_seller">With Seller</option>
+        <option value="sold">Sold</option>
+      </select>
+
+      <div id="dressSellerGroup">
+        <label>Seller</label>
+        <select id="dressSeller">
+          <option value="">— None —</option>
+        </select>
+      </div>
+
+      <div id="dressPaidGroup" class="hidden">
+        <label>Amount Paid to Mom So Far ($)</label>
+        <input type="number" id="dressPaid" placeholder="0.00" inputmode="decimal" step="0.01">
+      </div>
+
+      <label>Notes</label>
+      <textarea id="dressNotes" rows="2" placeholder="Optional notes"></textarea>
+
+      <button id="dressDeleteBtn" class="btn danger hidden">Delete Item</button>
+    </div>
+  </div>
+</div>
+
+<!-- SELLER FORM MODAL -->
+<div id="sellerModal" class="modal hidden">
+  <div class="modal-sheet">
+    <div class="modal-header">
+      <button class="text-btn" data-close="sellerModal">Cancel</button>
+      <h2 id="sellerModalTitle">Add Seller</h2>
+      <button class="text-btn primary" id="sellerSaveBtn">Save</button>
+    </div>
+    <div class="modal-body">
+      <label>Name</label>
+      <input type="text" id="sellerName" placeholder="e.g. Ana Torres">
+
+      <label>Phone</label>
+      <input type="tel" id="sellerPhone" placeholder="(555) 555-5555">
+
+      <label>Notes</label>
+      <textarea id="sellerNotes" rows="2" placeholder="Optional notes"></textarea>
+
+      <button id="sellerDeleteBtn" class="btn danger hidden">Delete Seller</button>
+    </div>
+  </div>
+</div>
+
+<!-- SELLER DETAIL MODAL -->
+<div id="sellerDetailModal" class="modal hidden">
+  <div class="modal-sheet">
+    <div class="modal-header">
+      <button class="text-btn" data-close="sellerDetailModal">Close</button>
+      <h2 id="sellerDetailName">Seller</h2>
+      <button class="text-btn primary" id="sellerDetailEditBtn">Edit</button>
+    </div>
+    <div class="modal-body">
+      <div class="seller-detail-stats">
+        <div><span id="sellerDetailOwed">$0</span><small>Owed</small></div>
+        <div><span id="sellerDetailDressCount">0</span><small>Items</small></div>
+      </div>
+      <a id="sellerDetailCall" class="btn secondary" href="#">📞 Call</a>
+      <h3 class="section-heading">Items</h3>
+      <div id="sellerDetailDressList" class="card-list"></div>
+    </div>
+  </div>
+</div>
+
+<script src="app.js"></script>
+</body>
+</html>
