@@ -1,9 +1,9 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="es">
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover">
-<meta name="theme-color" content="#0f766e">
+<meta name="theme-color" content="#0d6f70">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="Maria's Libro">
@@ -14,13 +14,30 @@
 </head>
 <body>
 
+<svg xmlns="http://www.w3.org/2000/svg" style="display:none">
+  <symbol id="i-hanger" viewBox="0 0 24 24"><path d="M10 6a2 2 0 1 1 2 2v2l8.5 6.2c.9.7.4 1.8-.7 1.8H4.2c-1.1 0-1.6-1.1-.7-1.8L12 10"/></symbol>
+  <symbol id="i-person" viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4 20c1-4 4.2-6 8-6s7 2 8 6"/></symbol>
+  <symbol id="i-chart" viewBox="0 0 24 24"><path d="M4 20h16M7 20v-7M12 20V5M17 20v-10"/></symbol>
+  <symbol id="i-search" viewBox="0 0 24 24"><circle cx="11" cy="11" r="6.5"/><path d="m16 16 4.5 4.5"/></symbol>
+  <symbol id="i-camera" viewBox="0 0 24 24"><path d="M4 8h3l1.5-2.5h7L17 8h3a1 1 0 0 1 1 1v9a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V9a1 1 0 0 1 1-1z"/><circle cx="12" cy="13" r="3.5"/></symbol>
+  <symbol id="i-phone" viewBox="0 0 24 24"><path d="M6 4h3l1.5 4-2 1.500a11 11 0 0 0 6 6l1.500-2 4 1.500v3a2 2 0 0 1-2 2A16 16 0 0 1 4 6a2 2 0 0 1 2-2z"/></symbol>
+  <symbol id="i-chat" viewBox="0 0 24 24"><path d="M4 20l1.400-4.200A8 8 0 1 1 8.500 18.800z"/></symbol>
+</svg>
+
+<div id="cover" class="cover" aria-hidden="true">
+  <div class="cover-label">Maria's Libro</div>
+</div>
+
 <header class="topbar">
-  <h1 id="topbarTitle">Items</h1>
-  <button id="searchToggleBtn" class="icon-btn" aria-label="Search">🔍</button>
+  <h1 id="topbarTitle" data-i18n="items">Artículos</h1>
+  <div class="top-actions">
+  <button id="langBtn" class="lang-btn" type="button">English</button>
+  <button id="searchToggleBtn" class="icon-btn" aria-label="Buscar"><svg class="ic"><use href="#i-search"/></svg></button>
+  </div>
 </header>
 
 <div id="searchBar" class="search-bar hidden">
-  <input id="searchInput" type="text" placeholder="Search...">
+  <input id="searchInput" type="text" data-i18n-ph="search">
 </div>
 
 <main id="app">
@@ -28,19 +45,19 @@
   <!-- DRESSES TAB -->
   <section id="tab-dresses" class="tab-panel">
     <div class="filter-row" id="dressFilterRow">
-      <button class="chip active" data-filter="all">All</button>
-      <button class="chip" data-filter="available">Available</button>
-      <button class="chip" data-filter="with_seller">With Seller</button>
-      <button class="chip" data-filter="sold">Sold</button>
+      <button class="chip active" data-filter="all" data-i18n="all"></button>
+      <button class="chip" data-filter="available" data-i18n="available"></button>
+      <button class="chip" data-filter="with_seller" data-i18n="with_seller"></button>
+      <button class="chip" data-filter="sold" data-i18n="sold"></button>
     </div>
     <div id="dressList" class="card-list"></div>
-    <p id="dressEmpty" class="empty-state hidden">No items yet. Tap + to add your first one.</p>
+    <p id="dressEmpty" class="empty-state hidden" data-i18n="noItems"></p>
   </section>
 
   <!-- SELLERS TAB -->
   <section id="tab-sellers" class="tab-panel hidden">
     <div id="sellerList" class="card-list"></div>
-    <p id="sellerEmpty" class="empty-state hidden">No sellers yet. Tap + to add one.</p>
+    <p id="sellerEmpty" class="empty-state hidden" data-i18n="noSellers"></p>
   </section>
 
   <!-- SUMMARY TAB -->
@@ -48,28 +65,28 @@
     <div class="stat-grid">
       <div class="stat-card">
         <div class="stat-value" id="statTotalOwed">$0</div>
-        <div class="stat-label">Total Owed to Mom</div>
+        <div class="stat-label" data-i18n="totalOwed"></div>
       </div>
       <div class="stat-card">
         <div class="stat-value" id="statInventoryValue">$0</div>
-        <div class="stat-label">Available Inventory Value</div>
+        <div class="stat-label" data-i18n="inventoryValue"></div>
       </div>
       <div class="stat-card">
         <div class="stat-value" id="statSoldCount">0</div>
-        <div class="stat-label">Items Sold</div>
+        <div class="stat-label" data-i18n="itemsSold"></div>
       </div>
       <div class="stat-card">
         <div class="stat-value" id="statAvailableCount">0</div>
-        <div class="stat-label">Items Available</div>
+        <div class="stat-label" data-i18n="itemsAvailable"></div>
       </div>
     </div>
-    <h2 class="section-heading">Owed by Seller</h2>
+    <h2 class="section-heading" data-i18n="owedBySeller"></h2>
     <div id="owedBySeller" class="card-list"></div>
-    <p id="owedEmpty" class="empty-state hidden">Nobody owes anything right now 🎉</p>
+    <p id="owedEmpty" class="empty-state hidden" data-i18n="nobodyOwes"></p>
 
     <div class="backup-row">
-      <button id="exportBtn" class="btn secondary">Export Backup</button>
-      <button id="importBtn" class="btn secondary">Import Backup</button>
+      <button id="exportBtn" class="btn secondary" data-i18n="exportBackup"></button>
+      <button id="importBtn" class="btn secondary" data-i18n="importBackup"></button>
       <input type="file" id="importFile" accept="application/json" class="hidden">
     </div>
   </section>
@@ -80,13 +97,13 @@
 
 <nav class="bottom-nav">
   <button class="nav-btn active" data-tab="dresses">
-    <span class="nav-icon">🏷️</span><span>Items</span>
+    <svg class="ic nav-icon"><use href="#i-hanger"/></svg><span data-i18n="items"></span>
   </button>
   <button class="nav-btn" data-tab="sellers">
-    <span class="nav-icon">👤</span><span>Sellers</span>
+    <svg class="ic nav-icon"><use href="#i-person"/></svg><span data-i18n="sellers"></span>
   </button>
   <button class="nav-btn" data-tab="summary">
-    <span class="nav-icon">📊</span><span>Summary</span>
+    <svg class="ic nav-icon"><use href="#i-chart"/></svg><span data-i18n="summary"></span>
   </button>
 </nav>
 
@@ -94,59 +111,56 @@
 <div id="dressModal" class="modal hidden">
   <div class="modal-sheet">
     <div class="modal-header">
-      <button class="text-btn" data-close="dressModal">Cancel</button>
+      <button class="text-btn" data-close="dressModal" data-i18n="cancel"></button>
       <h2 id="dressModalTitle">Add Item</h2>
-      <button class="text-btn primary" id="dressSaveBtn">Save</button>
+      <button class="text-btn primary" id="dressSaveBtn" data-i18n="save"></button>
     </div>
     <div class="modal-body">
       <label class="photo-picker" for="dressPhotoInput">
         <img id="dressPhotoPreview" class="hidden">
-        <span id="dressPhotoPlaceholder">📷 Add Photo</span>
+        <span id="dressPhotoPlaceholder"><svg class="ic"><use href="#i-camera"/></svg> <span data-i18n="addPhoto"></span></span>
       </label>
       <input type="file" id="dressPhotoInput" accept="image/*" capture="environment" class="hidden">
 
-      <label>Name / Description</label>
-      <input type="text" id="dressName" placeholder="e.g. Red floral maxi dress, gold hoop earrings...">
+      <label data-i18n="name"></label>
+      <input type="text" id="dressName" data-i18n-ph="namePh">
 
-      <label>Category</label>
-      <input type="text" id="dressCategory" list="categoryOptions" placeholder="e.g. Dress, Purse, Jewelry, Shoes...">
-      <datalist id="categoryOptions">
-        <option value="Dress">
-        <option value="Top">
-        <option value="Bottoms">
-        <option value="Shoes">
-        <option value="Bag / Purse">
-        <option value="Jewelry">
-        <option value="Accessory">
-        <option value="Other">
-      </datalist>
+      <label data-i18n="category"></label>
+      <input type="text" id="dressCategory" list="categoryOptions" data-i18n-ph="categoryPh">
+      <datalist id="categoryOptions"></datalist>
 
-      <label>Price ($)</label>
+      <label data-i18n="price"></label>
       <input type="number" id="dressPrice" placeholder="0.00" inputmode="decimal" step="0.01">
 
-      <label>Status</label>
+      <label data-i18n="status"></label>
       <select id="dressStatus">
-        <option value="available">Available</option>
-        <option value="with_seller">With Seller</option>
-        <option value="sold">Sold</option>
+        <option value="available" data-i18n="available"></option>
+        <option value="with_seller" data-i18n="with_seller"></option>
+        <option value="sold" data-i18n="sold"></option>
       </select>
 
       <div id="dressSellerGroup">
-        <label>Seller</label>
+        <label data-i18n="seller"></label>
         <select id="dressSeller">
-          <option value="">— None —</option>
+          <option value="" data-i18n="none"></option>
         </select>
       </div>
 
       <div id="dressPaidGroup" class="hidden">
-        <label>Amount Paid to Mom So Far ($)</label>
-        <input type="number" id="dressPaid" placeholder="0.00" inputmode="decimal" step="0.01">
+        <label data-i18n="payments"></label>
+        <div id="paymentList"></div>
+        <p id="paymentTotals" class="pay-totals"></p>
+        <div class="pay-add">
+          <input type="number" id="dressPaid" data-i18n-ph="amount" inputmode="decimal" step="0.01" min="0">
+          <input type="date" id="dressPaidDate">
+        </div>
+        <button type="button" id="addPaymentBtn" class="btn secondary" data-i18n="addPayment"></button>
       </div>
 
-      <label>Notes</label>
-      <textarea id="dressNotes" rows="2" placeholder="Optional notes"></textarea>
+      <label data-i18n="notes"></label>
+      <textarea id="dressNotes" rows="2" data-i18n-ph="notesPh"></textarea>
 
-      <button id="dressDeleteBtn" class="btn danger hidden">Delete Item</button>
+      <button id="dressDeleteBtn" class="btn danger hidden" data-i18n="deleteItem"></button>
     </div>
   </div>
 </div>
@@ -155,21 +169,21 @@
 <div id="sellerModal" class="modal hidden">
   <div class="modal-sheet">
     <div class="modal-header">
-      <button class="text-btn" data-close="sellerModal">Cancel</button>
+      <button class="text-btn" data-close="sellerModal" data-i18n="cancel"></button>
       <h2 id="sellerModalTitle">Add Seller</h2>
-      <button class="text-btn primary" id="sellerSaveBtn">Save</button>
+      <button class="text-btn primary" id="sellerSaveBtn" data-i18n="save"></button>
     </div>
     <div class="modal-body">
-      <label>Name</label>
-      <input type="text" id="sellerName" placeholder="e.g. Ana Torres">
+      <label data-i18n="name"></label>
+      <input type="text" id="sellerName" >
 
-      <label>Phone</label>
-      <input type="tel" id="sellerPhone" placeholder="(555) 555-5555">
+      <label data-i18n="phone"></label>
+      <input type="tel" id="sellerPhone" placeholder="+1 305 555 5555">
 
-      <label>Notes</label>
-      <textarea id="sellerNotes" rows="2" placeholder="Optional notes"></textarea>
+      <label data-i18n="notes"></label>
+      <textarea id="sellerNotes" rows="2" data-i18n-ph="notesPh"></textarea>
 
-      <button id="sellerDeleteBtn" class="btn danger hidden">Delete Seller</button>
+      <button id="sellerDeleteBtn" class="btn danger hidden" data-i18n="deleteSeller"></button>
     </div>
   </div>
 </div>
@@ -178,22 +192,24 @@
 <div id="sellerDetailModal" class="modal hidden">
   <div class="modal-sheet">
     <div class="modal-header">
-      <button class="text-btn" data-close="sellerDetailModal">Close</button>
+      <button class="text-btn" data-close="sellerDetailModal" data-i18n="close"></button>
       <h2 id="sellerDetailName">Seller</h2>
-      <button class="text-btn primary" id="sellerDetailEditBtn">Edit</button>
+      <button class="text-btn primary" id="sellerDetailEditBtn" data-i18n="edit"></button>
     </div>
     <div class="modal-body">
       <div class="seller-detail-stats">
-        <div><span id="sellerDetailOwed">$0</span><small>Owed</small></div>
-        <div><span id="sellerDetailDressCount">0</span><small>Items</small></div>
+        <div><span id="sellerDetailOwed">$0</span><small data-i18n="owed"></small></div>
+        <div><span id="sellerDetailDressCount">0</span><small data-i18n="itemsCount"></small></div>
       </div>
-      <a id="sellerDetailCall" class="btn secondary" href="#">📞 Call</a>
-      <h3 class="section-heading">Items</h3>
+      <a id="sellerDetailWhatsapp" class="btn whatsapp" href="#" target="_blank" rel="noopener"><svg class="ic"><use href="#i-chat"/></svg> <span data-i18n="whatsapp"></span></a>
+      <a id="sellerDetailText" class="btn secondary" href="#"><svg class="ic"><use href="#i-chat"/></svg> <span data-i18n="sendText"></span></a>
+      <h3 class="section-heading" data-i18n="itemsCount"></h3>
       <div id="sellerDetailDressList" class="card-list"></div>
     </div>
   </div>
 </div>
 
+<script src="i18n.js"></script>
 <script src="app.js"></script>
 </body>
 </html>

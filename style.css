@@ -1,6 +1,6 @@
 :root {
-  --accent: #0f766e;
-  --accent-light: #e1f4f0;
+  --accent: #0d6f70;
+  --accent-light: #e6efe0;
   --bg: #f7faf9;
   --surface: #ffffff;
   --text: #1e2a27;
@@ -166,7 +166,7 @@ html, body {
   color: white;
   font-size: 28px;
   border: none;
-  box-shadow: 0 4px 12px rgba(194,24,91,0.4);
+  box-shadow: 0 4px 12px rgba(0,0,0,0.35);
   cursor: pointer;
   z-index: 20;
   line-height: 1;
@@ -350,7 +350,55 @@ html, body {
     --text: #eef5f3;
     --text-muted: #9db3ac;
     --border: #2a3835;
-    --accent: #2dd4bf;
-    --accent-light: #1c3833;
+    --accent: #3bb7ac;
+    --accent-light: #213a2c;
   }
 }
+
+/* ---------- v2: line icons, leopard trim, payments ---------- */
+.ic { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; vertical-align: middle; flex: none; }
+/* Header = the cover of her notebook: foil stripes, a moving shine and the white spiral. */
+.topbar { padding: calc(30px + var(--safe-top)) 18px 22px 34px; background: url(icons/notebook.svg) center / 100% 100%; overflow: hidden; box-shadow: 0 3px 10px rgba(0,0,0,.25); }
+.topbar::before { content: ""; position: absolute; inset: 0; pointer-events: none;
+  background:
+    linear-gradient(105deg, transparent 35%, rgba(255,244,200,.15) 44%, rgba(255,250,225,.65) 50%, rgba(255,226,150,.2) 56%, transparent 66%) 0 0 / 250% 100% no-repeat,
+    linear-gradient(180deg, rgba(255,235,170,.28), transparent 40%, rgba(40,25,0,.28));
+  animation: shine 7s ease-in-out infinite; }
+@keyframes shine { 0% { background-position: 110% 0, 0 0; } 55%, 100% { background-position: -10% 0, 0 0; } }
+@media (prefers-reduced-motion: reduce) { .topbar::before { animation: none; background-position: 70% 0, 0 0; } }
+.topbar::after { content: ""; position: absolute; left: -5px; top: 4px; bottom: 0; width: 31px; pointer-events: none; background: url(icons/rings.svg) repeat-y 0 0 / 31px; }
+.topbar h1, .top-actions { position: relative; z-index: 1; }
+.topbar h1 { background: rgba(6,45,48,.72); padding: 5px 14px; border-radius: 10px; }
+.icon-btn { background: rgba(6,45,48,.72); border-radius: 50%; width: 36px; height: 36px; }
+.lang-btn { background: rgba(6,45,48,.72) !important; }
+.top-actions { display: flex; align-items: center; gap: 8px; }
+.lang-btn { background: rgba(0,0,0,.18); color: #fff; border: none; border-radius: 20px; padding: 6px 12px; font-size: 13px; font-weight: 700; cursor: pointer; }
+.topbar h1 { color: #fff; }
+.card-thumb img { width: 100%; height: 100%; object-fit: cover; border-radius: 10px; }
+.card-thumb .ic { width: 26px; height: 26px; }
+.photo-picker > span { display: flex; align-items: center; gap: 8px; }
+.pay-row { display: flex; align-items: center; gap: 10px; padding: 8px 0; border-bottom: 1px solid var(--border); font-size: 14px; }
+.pay-row span { flex: 1; color: var(--text-muted); }
+.pay-del { border: none; background: none; color: var(--danger); font-size: 20px; padding: 0 6px; cursor: pointer; }
+.pay-empty { color: var(--text-muted); font-size: 14px; margin: 4px 0; }
+.pay-totals { font-weight: 700; font-size: 14px; margin: 10px 0; }
+.pay-add { display: flex; gap: 8px; margin-bottom: 8px; }
+.pay-add input { flex: 1; min-width: 0; padding: 12px; border-radius: 10px; border: 1px solid var(--border); font-size: 16px; background: var(--bg); color: var(--text); font-family: inherit; }
+.btn.whatsapp { background: #1f8f4e; color: #fff; margin-bottom: 10px; }
+a.btn .ic, a.btn span { vertical-align: middle; }
+
+/* ---------- Opening cover: her notebook, full screen ---------- */
+.cover { position: fixed; inset: 0; z-index: 100; overflow: hidden; display: flex; align-items: center; justify-content: center;
+  background: url(icons/notebook.svg) center / 100% 100%; transform-origin: left center; animation: coverOut .7s ease-in 1.8s forwards; }
+.cover::before { content: ""; position: absolute; inset: 0;
+  background:
+    linear-gradient(115deg, transparent 38%, rgba(255,244,200,.15) 45%, rgba(255,250,225,.7) 50%, rgba(255,226,150,.2) 55%, transparent 63%) 0 0 / 300% 100% no-repeat,
+    radial-gradient(120% 60% at 75% 12%, rgba(255,236,170,.55), transparent 55%),
+    linear-gradient(180deg, transparent 45%, rgba(40,25,0,.38));
+  animation: coverShine 1.6s ease-in-out .15s both; }
+@keyframes coverShine { from { background-position: 110% 0, 0 0, 0 0; } to { background-position: -10% 0, 0 0, 0 0; } }
+.cover::after { content: ""; position: absolute; left: -8px; top: 0; bottom: 0; width: 52px; background: url(icons/rings.svg) repeat-y 0 0 / 52px; }
+.cover-label { position: relative; background: rgba(6,45,48,.78); color: #f6e7b0; font-size: 28px; font-weight: 800; padding: 14px 26px; border-radius: 14px; box-shadow: 0 6px 20px rgba(0,0,0,.3); }
+/* it swings open like a notebook cover */
+@keyframes coverOut { to { transform: perspective(1400px) rotateY(-100deg); opacity: 0; visibility: hidden; } }
+@media (prefers-reduced-motion: reduce) { .cover::before { animation: none; } .cover { animation: coverFade .3s linear 1.2s forwards; } @keyframes coverFade { to { opacity: 0; visibility: hidden; } } }

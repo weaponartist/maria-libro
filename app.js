@@ -18,26 +18,80 @@ function seedSampleData() {
   };
 }
 
-function loadData() {
+// Data lives in IndexedDB (room for many photos). The old localStorage copy is left untouched as a safety net.
+let dbPromise = null;
+function openDb() {
+  if (!dbPromise) dbPromise = new Promise((resolve, reject) => {
+    const req = indexedDB.open('mariaLibro', 1);
+    req.onupgradeneeded = () => req.result.createObjectStore('data');
+    req.onsuccess = () => resolve(req.result);
+    req.onerror = () => { dbPromise = null; reject(req.error); };
+  });
+  return dbPromise;
+}
+async function dbGet() {
+  const db = await openDb();
+  return new Promise((resolve, reject) => {
+    const req = db.transaction('data').objectStore('data').get('state');
+    req.onsuccess = () => resolve(req.result);
+    req.onerror = () => reject(req.error);
+  });
+}
+async function dbPut(value) {
+  const db = await openDb();
+  return new Promise((resolve, reject) => {
+    const tx = db.transaction('data', 'readwrite');
+    tx.objectStore('data').put(value, 'state');
+    tx.oncomplete = () => resolve();
+    tx.onabort = tx.onerror = () => reject(tx.error);
+  });
+}
+
+// Old items kept one "paid" number; turn it into the first entry of a payment list.
+function normalize(data) {
+  const out = {
+    dresses: Array.isArray(data.dresses) ? data.dresses : [],
+    sellers: Array.isArray(data.sellers) ? data.sellers : []
+  };
+  out.dresses.forEach(d => {
+    if (!Array.isArray(d.payments)) {
+      const paid = Number(d.paid) || 0;
+      d.payments = paid > 0 ? [{ id: d.id + '-p0', amount: paid, date: null }] : [];
+    }
+    d.paid = sumPayments(d.payments);
+  });
+  return out;
+}
+function sumPayments(list) {
+  return Math.round(list.reduce((sum, p) => sum + (Number(p.amount) || 0), 0) * 100) / 100;
+}
+
+async function loadData() {
+  const stored = await dbGet();
+  if (stored) return normalize(stored);
+  const raw = localStorage.getItem(STORAGE_KEY);
+  const data = normalize(raw ? JSON.parse(raw) : seedSampleData());
+  await dbPut(data);
+  return data;
+}
+
+// Apply a change and save it. If saving fails, undo the change and say so.
+async function commit(change) {
+  const before = JSON.stringify(state);
+  change();
   try {
-    const raw = localStorage.getItem(STORAGE_KEY);
-    if (!raw) return seedSampleData();
-    const parsed = JSON.parse(raw);
-    return {
-      dresses: Array.isArray(parsed.dresses) ? parsed.dresses : [],
-      sellers: Array.isArray(parsed.sellers) ? parsed.sellers : []
-    };
+    await dbPut(state);
+    return true;
   } catch (e) {
-    console.error('Failed to load data', e);
-    return { dresses: [], sellers: [] };
+    console.error('Save failed', e);
+    state = JSON.parse(before);
+    alert(t('saveFailed'));
+    renderAll();
+    return false;
   }
 }
 
-function saveData() {
-  localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
-}
-
-let state = loadData();
+let state = { dresses: [], sellers: [] };
 
 function uid() {
   return Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
@@ -60,7 +114,7 @@ function sellerById(id) {
 
 // ---------- Tab navigation ----------
 const tabs = ['dresses', 'sellers', 'summary'];
-const topbarTitles = { dresses: 'Items', sellers: 'Sellers', summary: 'Summary' };
+const topbarTitles = { dresses: 'items', sellers: 'sellers', summary: 'summary' };
 let activeTab = 'dresses';
 
 function switchTab(tab) {
@@ -71,7 +125,8 @@ function switchTab(tab) {
   document.querySelectorAll('.nav-btn').forEach(btn => {
     btn.classList.toggle('active', btn.dataset.tab === tab);
   });
-  document.getElementById('topbarTitle').textContent = topbarTitles[tab];
+  document.getElementById('topbarTitle').dataset.i18n = topbarTitles[tab];
+  document.getElementById('topbarTitle').textContent = t(topbarTitles[tab]);
   document.getElementById('searchToggleBtn').classList.toggle('hidden', tab === 'summary');
   if (tab !== 'dresses') {
     document.getElementById('searchBar').classList.add('hidden');
@@ -147,12 +202,13 @@ function updateDressFormVisibility() {
   const status = dressStatusEl.value;
   dressSellerGroup.classList.toggle('hidden', status === 'available');
   dressPaidGroup.classList.toggle('hidden', status !== 'sold');
+  renderPayments();
 }
 
 function populateSellerSelect() {
   const sel = document.getElementById('dressSeller');
   const current = sel.value;
-  sel.innerHTML = '<option value="">— None —</option>' +
+  sel.innerHTML = `<option value="">${t('none')}</option>` +
     state.sellers.map(s => `<option value="${s.id}">${escapeHtml(s.name)}</option>`).join('');
   sel.value = current;
 }
@@ -160,7 +216,7 @@ function populateSellerSelect() {
 function openDressModal(dress) {
   populateSellerSelect();
   editingDressId = dress ? dress.id : null;
-  document.getElementById('dressModalTitle').textContent = dress ? 'Edit Item' : 'Add Item';
+  document.getElementById('dressModalTitle').textContent = t(dress ? 'editItem' : 'addItem');
   document.getElementById('dressDeleteBtn').classList.toggle('hidden', !dress);
   pendingPhoto = dress ? (dress.photo || null) : null;
   updatePhotoPreview();
@@ -170,7 +226,9 @@ function openDressModal(dress) {
   document.getElementById('dressPrice').value = dress ? dress.price : '';
   document.getElementById('dressStatus').value = dress ? dress.status : 'available';
   document.getElementById('dressSeller').value = dress ? (dress.sellerId || '') : '';
-  document.getElementById('dressPaid').value = dress ? (dress.paid || '') : '';
+  pendingPayments = dress ? dress.payments.map(p => ({ ...p })) : [];
+  document.getElementById('dressPaid').value = '';
+  document.getElementById('dressPaidDate').value = today();
   document.getElementById('dressNotes').value = dress ? (dress.notes || '') : '';
   updateDressFormVisibility();
   openModal('dressModal');
@@ -195,7 +253,8 @@ document.getElementById('dressPhotoInput').addEventListener('change', (e) => {
   compressImage(file, 500, 0.7).then(dataUrl => {
     pendingPhoto = dataUrl;
     updatePhotoPreview();
-  });
+  }).catch(() => alert(t('badPhoto')));
+  e.target.value = '';
 });
 
 function compressImage(file, maxDim, quality) {
@@ -226,39 +285,82 @@ function compressImage(file, maxDim, quality) {
   });
 }
 
-document.getElementById('dressSaveBtn').addEventListener('click', () => {
+// ---------- Payment history ----------
+let pendingPayments = [];
+
+function today() {
+  const d = new Date();
+  return new Date(d.getTime() - d.getTimezoneOffset() * 60000).toISOString().slice(0, 10);
+}
+function prettyDate(iso) {
+  if (!iso) return '—';
+  return new Date(iso + 'T12:00:00').toLocaleDateString(lang === 'es' ? 'es' : 'en-US', { day: 'numeric', month: 'short', year: 'numeric' });
+}
+function renderPayments() {
+  const list = document.getElementById('paymentList');
+  list.innerHTML = pendingPayments.length ? '' : `<p class="pay-empty">${t('noPayments')}</p>`;
+  pendingPayments.forEach(p => {
+    const row = document.createElement('div');
+    row.className = 'pay-row';
+    row.innerHTML = `<span>${escapeHtml(prettyDate(p.date))}</span><b>${money(p.amount)}</b>
+      <button type="button" class="pay-del" aria-label="${t('remove')}">×</button>`;
+    row.querySelector('button').addEventListener('click', () => {
+      if (!confirm(t('confirmPayment'))) return;
+      pendingPayments = pendingPayments.filter(x => x !== p);
+      renderPayments();
+    });
+    list.appendChild(row);
+  });
+  const paid = sumPayments(pendingPayments);
+  const price = parseFloat(document.getElementById('dressPrice').value) || 0;
+  document.getElementById('paymentTotals').textContent =
+    `${t('paidSum')}: ${money(paid)} · ${t('leftSum')}: ${money(Math.max(price - paid, 0))}`;
+}
+function addPendingPayment() {
+  const input = document.getElementById('dressPaid');
+  const amount = parseFloat(input.value);
+  if (!(amount > 0)) return false;
+  pendingPayments.push({ id: uid(), amount, date: document.getElementById('dressPaidDate').value || today() });
+  input.value = '';
+  renderPayments();
+  return true;
+}
+document.getElementById('addPaymentBtn').addEventListener('click', () => {
+  if (!addPendingPayment()) alert(t('needAmount'));
+});
+document.getElementById('dressPrice').addEventListener('input', renderPayments);
+
+document.getElementById('dressSaveBtn').addEventListener('click', async () => {
   const name = document.getElementById('dressName').value.trim();
   const category = document.getElementById('dressCategory').value.trim();
   const price = parseFloat(document.getElementById('dressPrice').value) || 0;
   const status = document.getElementById('dressStatus').value;
   const sellerId = document.getElementById('dressSeller').value || null;
-  const paid = parseFloat(document.getElementById('dressPaid').value) || 0;
   const notes = document.getElementById('dressNotes').value.trim();
 
   if (!name) {
-    alert('Please enter a name or description for the item.');
+    alert(t('needItemName'));
     return;
   }
+  // An amount typed but not yet added still counts.
+  if (status === 'sold') addPendingPayment();
+  const payments = pendingPayments.map(p => ({ ...p }));
+  const fields = { name, category, price, status, sellerId, notes, payments, paid: sumPayments(payments), photo: pendingPhoto };
 
-  if (editingDressId) {
-    const d = state.dresses.find(x => x.id === editingDressId);
-    Object.assign(d, { name, category, price, status, sellerId, paid, notes, photo: pendingPhoto });
-  } else {
-    state.dresses.push({
-      id: uid(), name, category, price, status, sellerId, paid, notes,
-      photo: pendingPhoto, createdAt: Date.now()
-    });
-  }
-  saveData();
+  const ok = await commit(() => {
+    if (editingDressId) Object.assign(state.dresses.find(x => x.id === editingDressId), fields);
+    else state.dresses.push({ id: uid(), createdAt: Date.now(), ...fields });
+  });
+  if (!ok) return;
   closeModal('dressModal');
   renderAll();
 });
 
-document.getElementById('dressDeleteBtn').addEventListener('click', () => {
+document.getElementById('dressDeleteBtn').addEventListener('click', async () => {
   if (!editingDressId) return;
-  if (!confirm('Delete this dress? This cannot be undone.')) return;
-  state.dresses = state.dresses.filter(d => d.id !== editingDressId);
-  saveData();
+  if (!confirm(t('confirmItem'))) return;
+  const ok = await commit(() => { state.dresses = state.dresses.filter(d => d.id !== editingDressId); });
+  if (!ok) return;
   closeModal('dressModal');
   renderAll();
 });
@@ -283,7 +385,7 @@ function renderDresses() {
   list.innerHTML = '';
   empty.classList.toggle('hidden', items.length > 0 || (dressFilter !== 'all' || searchQuery));
   if (items.length === 0 && (dressFilter !== 'all' || searchQuery)) {
-    list.innerHTML = '<p class="empty-state">No matching items.</p>';
+    list.innerHTML = `<p class="empty-state">${t('noMatch')}</p>`;
   }
 
   items.forEach(d => {
@@ -292,18 +394,18 @@ function renderDresses() {
     card.className = 'card';
     const owed = dressOwed(d);
     let badgeHtml;
-    if (d.status === 'available') badgeHtml = '<span class="badge available">Available</span>';
-    else if (d.status === 'with_seller') badgeHtml = '<span class="badge with_seller">With Seller</span>';
+    if (d.status === 'available') badgeHtml = `<span class="badge available">${t('available')}</span>`;
+    else if (d.status === 'with_seller') badgeHtml = `<span class="badge with_seller">${t('with_seller')}</span>`;
     else badgeHtml = owed > 0
-      ? '<span class="badge sold">Sold · Owes ' + money(owed) + '</span>'
-      : '<span class="badge sold paid">Sold · Paid</span>';
+      ? `<span class="badge sold">${t('soldOwes')} ${money(owed)}</span>`
+      : `<span class="badge sold paid">${t('soldPaid')}</span>`;
 
     const subParts = [];
     if (d.category) subParts.push(escapeHtml(d.category));
-    subParts.push(seller ? escapeHtml(seller.name) : 'No seller assigned');
+    subParts.push(seller ? escapeHtml(seller.name) : t('noSeller'));
 
     card.innerHTML = `
-      <div class="card-thumb">${d.photo ? `<img src="${d.photo}" style="width:100%;height:100%;object-fit:cover;border-radius:10px;">` : '🏷️'}</div>
+      <div class="card-thumb">${d.photo ? `<img src="${escapeAttr(d.photo)}" alt="">` : icon('hanger')}</div>
       <div class="card-body">
         <div class="card-title">${escapeHtml(d.name)}</div>
         <div class="card-sub">${subParts.join(' · ')}</div>
@@ -323,7 +425,7 @@ let editingSellerId = null;
 
 function openSellerModal(seller) {
   editingSellerId = seller ? seller.id : null;
-  document.getElementById('sellerModalTitle').textContent = seller ? 'Edit Seller' : 'Add Seller';
+  document.getElementById('sellerModalTitle').textContent = t(seller ? 'editSeller' : 'addSeller');
   document.getElementById('sellerDeleteBtn').classList.toggle('hidden', !seller);
   document.getElementById('sellerName').value = seller ? seller.name : '';
   document.getElementById('sellerPhone').value = seller ? (seller.phone || '') : '';
@@ -331,33 +433,32 @@ function openSellerModal(seller) {
   openModal('sellerModal');
 }
 
-document.getElementById('sellerSaveBtn').addEventListener('click', () => {
+document.getElementById('sellerSaveBtn').addEventListener('click', async () => {
   const name = document.getElementById('sellerName').value.trim();
   const phone = document.getElementById('sellerPhone').value.trim();
   const notes = document.getElementById('sellerNotes').value.trim();
   if (!name) {
-    alert('Please enter a name.');
+    alert(t('needName'));
     return;
   }
-  if (editingSellerId) {
-    const s = sellerById(editingSellerId);
-    Object.assign(s, { name, phone, notes });
-  } else {
-    state.sellers.push({ id: uid(), name, phone, notes, createdAt: Date.now() });
-  }
-  saveData();
+  const ok = await commit(() => {
+    if (editingSellerId) Object.assign(sellerById(editingSellerId), { name, phone, notes });
+    else state.sellers.push({ id: uid(), name, phone, notes, createdAt: Date.now() });
+  });
+  if (!ok) return;
   closeModal('sellerModal');
   renderAll();
 });
 
-document.getElementById('sellerDeleteBtn').addEventListener('click', () => {
+document.getElementById('sellerDeleteBtn').addEventListener('click', async () => {
   if (!editingSellerId) return;
   const hasDresses = state.dresses.some(d => d.sellerId === editingSellerId);
-  if (hasDresses && !confirm('This seller has dresses assigned. Delete anyway? Dresses will be unassigned, not deleted.')) return;
-  else if (!hasDresses && !confirm('Delete this seller?')) return;
-  state.dresses.forEach(d => { if (d.sellerId === editingSellerId) d.sellerId = null; });
-  state.sellers = state.sellers.filter(s => s.id !== editingSellerId);
-  saveData();
+  if (!confirm(t(hasDresses ? 'confirmSellerItems' : 'confirmSeller'))) return;
+  const ok = await commit(() => {
+    state.dresses.forEach(d => { if (d.sellerId === editingSellerId) d.sellerId = null; });
+    state.sellers = state.sellers.filter(s => s.id !== editingSellerId);
+  });
+  if (!ok) return;
   closeModal('sellerModal');
   renderAll();
 });
@@ -384,10 +485,10 @@ function renderSellers() {
     const card = document.createElement('div');
     card.className = 'card';
     card.innerHTML = `
-      <div class="card-thumb">👤</div>
+      <div class="card-thumb">${icon('person')}</div>
       <div class="card-body">
         <div class="card-title">${escapeHtml(s.name)}</div>
-        <div class="card-sub">${dressCount} item${dressCount === 1 ? '' : 's'}${s.phone ? ' · ' + escapeHtml(s.phone) : ''}</div>
+        <div class="card-sub">${t('nItems')(dressCount)}${s.phone ? ' · ' + escapeHtml(s.phone) : ''}</div>
       </div>
       <div class="card-right">
         <div class="card-price" style="${owed > 0 ? 'color:var(--danger)' : 'color:var(--green)'}">${money(owed)}</div>
@@ -403,13 +504,18 @@ function openSellerDetail(seller) {
   document.getElementById('sellerDetailOwed').textContent = money(sellerTotalOwed(seller.id));
   const dresses = state.dresses.filter(d => d.sellerId === seller.id);
   document.getElementById('sellerDetailDressCount').textContent = dresses.length;
-  const callLink = document.getElementById('sellerDetailCall');
-  if (seller.phone) {
-    callLink.href = 'tel:' + seller.phone.replace(/[^0-9+]/g, '');
-    callLink.classList.remove('hidden');
-  } else {
-    callLink.classList.add('hidden');
-  }
+  // WhatsApp reminder. Without a "+country code" we do not guess: WhatsApp opens and she picks the contact.
+  const waLink = document.getElementById('sellerDetailWhatsapp');
+  const owedNow = sellerTotalOwed(seller.id);
+  const digits = (seller.phone || '').trim().startsWith('+') ? seller.phone.replace(/\D/g, '') : '';
+  waLink.href = 'https://wa.me/' + digits + '?text=' + encodeURIComponent(t('waMessage')(seller.name, money(owedNow)));
+  waLink.classList.toggle('hidden', owedNow <= 0);
+
+  // Plain text message, with the same reminder filled in when something is owed. "?&body=" works on iPhone and Android.
+  const textLink = document.getElementById('sellerDetailText');
+  const number = (seller.phone || '').replace(/[^0-9+]/g, '');
+  textLink.href = 'sms:' + number + (owedNow > 0 ? '?&body=' + encodeURIComponent(t('waMessage')(seller.name, money(owedNow))) : '');
+  textLink.classList.toggle('hidden', !number);
 
   const list = document.getElementById('sellerDetailDressList');
   list.innerHTML = '';
@@ -418,10 +524,10 @@ function openSellerDetail(seller) {
     const card = document.createElement('div');
     card.className = 'card';
     card.innerHTML = `
-      <div class="card-thumb">${d.photo ? `<img src="${d.photo}" style="width:100%;height:100%;object-fit:cover;border-radius:10px;">` : '🏷️'}</div>
+      <div class="card-thumb">${d.photo ? `<img src="${escapeAttr(d.photo)}" alt="">` : icon('hanger')}</div>
       <div class="card-body">
         <div class="card-title">${escapeHtml(d.name)}</div>
-        <div class="card-sub">${d.status === 'sold' ? (owed > 0 ? 'Owes ' + money(owed) : 'Paid in full') : d.status === 'with_seller' ? 'With seller' : 'Available'}</div>
+        <div class="card-sub">${d.status === 'sold' ? (owed > 0 ? t('owes') + ' ' + money(owed) : t('paidFull')) : t(d.status)}</div>
       </div>
       <div class="card-right"><div class="card-price">${money(d.price)}</div></div>
     `;
@@ -467,7 +573,7 @@ function renderSummary() {
     const card = document.createElement('div');
     card.className = 'card';
     card.innerHTML = `
-      <div class="card-thumb">👤</div>
+      <div class="card-thumb">${icon('person')}</div>
       <div class="card-body"><div class="card-title">${escapeHtml(seller.name)}</div></div>
       <div class="card-right"><div class="card-price" style="color:var(--danger)">${money(owed)}</div></div>
     `;
@@ -477,17 +583,23 @@ function renderSummary() {
 }
 
 // ================= Backup / Restore =================
-document.getElementById('exportBtn').addEventListener('click', () => {
-  const blob = new Blob([JSON.stringify(state, null, 2)], { type: 'application/json' });
-  const url = URL.createObjectURL(blob);
+document.getElementById('exportBtn').addEventListener('click', async () => {
+  const name = `dress-inventory-backup-${today()}.json`;
+  const json = JSON.stringify(state, null, 2);
+  // On a phone, the share sheet lets her save it to Files or send it to family.
+  const file = new File([json], name, { type: 'application/json' });
+  if (navigator.canShare && navigator.canShare({ files: [file] }) && matchMedia('(pointer: coarse)').matches) {
+    try { await navigator.share({ files: [file] }); return; }
+    catch (e) { if (e.name === 'AbortError') return; }
+  }
+  const url = URL.createObjectURL(new Blob([json], { type: 'application/json' }));
   const a = document.createElement('a');
-  const stamp = new Date().toISOString().slice(0, 10);
   a.href = url;
-  a.download = `dress-inventory-backup-${stamp}.json`;
+  a.download = name;
   document.body.appendChild(a);
   a.click();
   a.remove();
-  URL.revokeObjectURL(url);
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
 });
 
 document.getElementById('importBtn').addEventListener('click', () => {
@@ -497,20 +609,20 @@ document.getElementById('importFile').addEventListener('change', (e) => {
   const file = e.target.files[0];
   if (!file) return;
   const reader = new FileReader();
-  reader.onload = (ev) => {
+  reader.onload = async (ev) => {
+    let data;
     try {
       const parsed = JSON.parse(ev.target.result);
-      if (!Array.isArray(parsed.dresses) || !Array.isArray(parsed.sellers)) {
-        throw new Error('Invalid backup file');
-      }
-      if (!confirm('This will replace all current data with the backup. Continue?')) return;
-      state = { dresses: parsed.dresses, sellers: parsed.sellers };
-      saveData();
-      renderAll();
-      alert('Backup restored.');
+      if (!Array.isArray(parsed.dresses) || !Array.isArray(parsed.sellers)) throw new Error('Invalid backup file');
+      data = normalize(parsed);
     } catch (err) {
-      alert('Could not read that file. Make sure it is a valid backup exported from this app.');
+      alert(t('badFile'));
+      return;
     }
+    if (!confirm(t('confirmImport'))) return;
+    if (!await commit(() => { state = data; })) return;
+    renderAll();
+    alert(t('imported'));
   };
   reader.readAsText(file);
   e.target.value = '';
@@ -522,6 +634,12 @@ function escapeHtml(str) {
   div.textContent = str == null ? '' : String(str);
   return div.innerHTML;
 }
+function escapeAttr(str) {
+  return escapeHtml(str).replace(/"/g, '&quot;');
+}
+function icon(name) {
+  return `<svg class="ic" aria-hidden="true"><use href="#i-${name}"/></svg>`;
+}
 
 function renderAll() {
   renderDresses();
@@ -529,7 +647,29 @@ function renderAll() {
   renderSummary();
 }
 
-renderAll();
+document.getElementById('langBtn').addEventListener('click', () => {
+  lang = lang === 'es' ? 'en' : 'es';
+  try { localStorage.setItem('mariaLang', lang); } catch (e) {}
+  applyLanguage();
+  renderAll();
+});
+
+// The opening cover leaves by itself (CSS); a tap skips it.
+document.getElementById('cover').addEventListener('click', (e) => e.currentTarget.remove());
+document.getElementById('cover').addEventListener('animationend', (e) => { if (e.animationName === 'coverOut' || e.animationName === 'coverFade') e.currentTarget.remove(); });
+
+// ================= Start =================
+applyLanguage();
+loadData().then(data => {
+  state = data;
+  renderAll();
+}).catch(err => {
+  console.error('Load failed', err);
+  document.getElementById('fab').classList.add('hidden');
+  alert(t('loadFailed'));
+});
+// Ask the phone not to clear our data when it is low on space.
+if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {});
 
 // ================= Service worker registration =================
 if ('serviceWorker' in navigator) {

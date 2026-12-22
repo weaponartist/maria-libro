@@ -1,9 +1,12 @@
-const CACHE_NAME = 'dress-inventory-v4';
+const CACHE_NAME = 'dress-inventory-v5';
 const ASSETS = [
   './',
   './index.html',
   './style.css',
+  './i18n.js',
   './app.js',
+  './icons/notebook.svg',
+  './icons/rings.svg',
   './manifest.json',
   './icons/icon-192.png',
   './icons/icon-512.png'
@@ -11,7 +14,7 @@ const ASSETS = [
 
 self.addEventListener('install', (event) => {
   event.waitUntil(
-    caches.open(CACHE_NAME).then((cache) => cache.addAll(ASSETS))
+    caches.open(CACHE_NAME).then((cache) => cache.addAll(ASSETS.map((a) => new Request(a, { cache: 'reload' }))))
   );
   self.skipWaiting();
 });
